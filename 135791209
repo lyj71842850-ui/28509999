@@ -1,0 +1,1076 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>정보 수행평가 클라우드 대시보드 | 학생 작성 & 교사 실시간 취합</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#f0f7ff',
+                            100: '#e0effe',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                            900: '#1e3a8a',
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Noto Sans KR', 'Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { font-family: 'Noto Sans KR', 'Inter', sans-serif; }
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #f1f5f9; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <!-- Header / Role Switcher -->
+    <header class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-50 shadow-md">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="p-2 bg-gradient-to-tr from-blue-600 to-emerald-500 rounded-lg text-white shadow-md">
+                    <i class="fa-solid fa-cloud-arrow-up text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-base sm:text-lg leading-tight flex items-center gap-2">
+                        정보과 수행평가 클라우드 대시보드
+                        <span id="sync-status-badge" class="text-[11px] font-normal bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded-full flex items-center gap-1">
+                            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> 실시간 연동중
+                        </span>
+                    </h1>
+                    <p class="text-xs text-slate-400 hidden sm:block">실생활 문제 해결 프로젝트 [12정과04-01~05] & UN SDGs 17 연계</p>
+                </div>
+            </div>
+            
+            <!-- Mode Toggle Switch (Student vs Teacher) -->
+            <div class="flex items-center space-x-3 bg-slate-800 p-1.5 rounded-xl border border-slate-700">
+                <button id="btn-mode-student" onclick="setRole('student')" class="px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center space-x-1.5 transition bg-blue-600 text-white shadow">
+                    <i class="fa-solid fa-user-graduate"></i>
+                    <span>학생 모드</span>
+                </button>
+                <button id="btn-mode-teacher" onclick="setRole('teacher')" class="px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center space-x-1.5 transition text-slate-300 hover:text-white">
+                    <i class="fa-solid fa-chalkboard-user"></i>
+                    <span>교사 취합 모드</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- MAIN CONTAINER -->
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-grow flex flex-col w-full">
+
+        <!-- ========================================== -->
+        <!-- STUDENT MODE VIEW                          -->
+        <!-- ========================================== -->
+        <div id="view-student" class="flex flex-col md:flex-row gap-6 w-full">
+            <!-- Sidebar Navigation & Progress -->
+            <aside class="w-full md:w-64 flex-shrink-0 space-y-6">
+                <!-- Overall Progress Card -->
+                <div class="bg-white rounded-xl p-5 border border-slate-200 shadow-sm">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">나의 프로젝트 달성도</span>
+                        <span id="overall-progress-text" class="text-sm font-bold text-blue-600">0%</span>
+                    </div>
+                    <div class="w-full bg-slate-100 rounded-full h-2.5 mb-3">
+                        <div id="overall-progress-bar" class="bg-gradient-to-r from-blue-600 to-emerald-500 h-2.5 rounded-full transition-all duration-300" style="width: 0%"></div>
+                    </div>
+                    <p class="text-xs text-slate-500">성취기준 진도 체크 시 자동으로 점수가 반영됩니다.</p>
+                </div>
+
+                <!-- Tab Menu -->
+                <nav class="bg-white rounded-xl border border-slate-200 p-2 shadow-sm space-y-1">
+                    <button onclick="switchStudentTab('tab-standards')" id="btn-tab-standards" class="student-tab-btn w-full flex items-center space-x-3 px-3 py-2.5 rounded-lg text-sm font-medium text-blue-600 bg-blue-50 transition">
+                        <i class="fa-solid fa-list-check w-4"></i>
+                        <span>1. 성취기준 자가진단</span>
+                    </button>
+                    <button onclick="switchStudentTab('tab-topics')" id="btn-tab-topics" class="student-tab-btn w-full flex items-center space-x-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-50 transition">
+                        <i class="fa-solid fa-compass w-4"></i>
+                        <span>2. 진로 X SDGs 주제 도출</span>
+                    </button>
+                    <button onclick="switchStudentTab('tab-planner')" id="btn-tab-planner" class="student-tab-btn w-full flex items-center space-x-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-50 transition">
+                        <i class="fa-solid fa-file-pen w-4"></i>
+                        <span>3. 기획서 작성 & 클라우드 제출</span>
+                    </button>
+                    <button onclick="switchStudentTab('tab-libraries')" id="btn-tab-libraries" class="student-tab-btn w-full flex items-center space-x-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-50 transition">
+                        <i class="fa-solid fa-cubes w-4"></i>
+                        <span>4. 오픈소스 스니펫</span>
+                    </button>
+                    <button onclick="switchStudentTab('tab-ethics')" id="btn-tab-ethics" class="student-tab-btn w-full flex items-center space-x-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-50 transition">
+                        <i class="fa-solid fa-shield-halved w-4"></i>
+                        <span>5. 디버깅 & AI 윤리 평가</span>
+                    </button>
+                </nav>
+
+                <!-- Feedback from Teacher Alert Card -->
+                <div id="student-feedback-box" class="hidden bg-amber-50 border border-amber-200 rounded-xl p-4 text-xs space-y-2">
+                    <div class="flex items-center space-x-2 font-bold text-amber-800">
+                        <i class="fa-solid fa-comment-dots text-amber-600"></i>
+                        <span>교사 피드백이 도착했습니다!</span>
+                    </div>
+                    <p id="student-feedback-text" class="text-slate-700 bg-white p-2.5 rounded border border-amber-100 font-normal leading-relaxed"></p>
+                </div>
+            </aside>
+
+            <!-- Main Student Content Area -->
+            <main class="flex-1 bg-white rounded-xl border border-slate-200 p-6 shadow-sm overflow-hidden flex flex-col">
+
+                <!-- TAB 1: 성취기준 자가진단 -->
+                <section id="tab-standards" class="student-tab-content space-y-6">
+                    <div>
+                        <h2 class="text-xl font-bold text-slate-900 flex items-center space-x-2">
+                            <i class="fa-solid fa-award text-blue-600"></i>
+                            <span>교육과정 성취기준 및 평가요소 자가진단</span>
+                        </h2>
+                        <p class="text-sm text-slate-500 mt-1">2015/2022 개정 정보 교육과정 성취기준에 맞춰 제출 전 항목을 체크하세요.</p>
+                    </div>
+
+                    <div class="space-y-4">
+                        <div class="p-4 rounded-xl border border-slate-200 bg-slate-50 hover:bg-white hover:border-blue-300 transition shadow-sm">
+                            <div class="flex items-start space-x-3">
+                                <input type="checkbox" id="chk-1" onchange="updateProgress()" class="mt-1 w-5 h-5 text-blue-600 rounded border-slate-300 focus:ring-blue-500">
+                                <div class="flex-1">
+                                    <div class="flex items-center space-x-2">
+                                        <span class="px-2 py-0.5 text-xs font-semibold bg-blue-100 text-blue-800 rounded">[12정과04-01]</span>
+                                        <h3 class="font-bold text-slate-800">실생활 문제 발견 및 도출</h3>
+                                    </div>
+                                    <p class="text-sm text-slate-600 mt-1">진로 분야 및 SDGs 17개 목표와 연계된 실생활 문제를 도출하였는가?</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="p-4 rounded-xl border border-slate-200 bg-slate-50 hover:bg-white hover:border-blue-300 transition shadow-sm">
+                            <div class="flex items-start space-x-3">
+                                <input type="checkbox" id="chk-2" onchange="updateProgress()" class="mt-1 w-5 h-5 text-blue-600 rounded border-slate-300 focus:ring-blue-500">
+                                <div class="flex-1">
+                                    <div class="flex items-center space-x-2">
+                                        <span class="px-2 py-0.5 text-xs font-semibold bg-blue-100 text-blue-800 rounded">[12정과04-02]</span>
+                                        <h3 class="font-bold text-slate-800">문제 분석 및 알고리즘/기능 설계</h3>
+                                    </div>
+                                    <p class="text-sm text-slate-600 mt-1">도출한 문제를 분석하여 알고리즘 및 UI 레이아웃을 체계적으로 설계하였는가?</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="p-4 rounded-xl border border-slate-200 bg-slate-50 hover:bg-white hover:border-blue-300 transition shadow-sm">
+                            <div class="flex items-start space-x-3">
+                                <input type="checkbox" id="chk-3" onchange="updateProgress()" class="mt-1 w-5 h-5 text-blue-600 rounded border-slate-300 focus:ring-blue-500">
+                                <div class="flex-1">
+                                    <div class="flex items-center space-x-2">
+                                        <span class="px-2 py-0.5 text-xs font-semibold bg-blue-100 text-blue-800 rounded">[12정과04-03]</span>
+                                        <h3 class="font-bold text-slate-800">오픈소스/라이브러리 활용 프로그램 작성</h3>
+                                    </div>
+                                    <p class="text-sm text-slate-600 mt-1">적절한 오픈소스 라이브러리(Tailwind, Chart.js 등)를 활용하여 올바른 웹앱을 구현하였는가?</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="p-4 rounded-xl border border-slate-200 bg-slate-50 hover:bg-white hover:border-blue-300 transition shadow-sm">
+                            <div class="flex items-start space-x-3">
+                                <input type="checkbox" id="chk-4" onchange="updateProgress()" class="mt-1 w-5 h-5 text-blue-600 rounded border-slate-300 focus:ring-blue-500">
+                                <div class="flex-1">
+                                    <div class="flex items-center space-x-2">
+                                        <span class="px-2 py-0.5 text-xs font-semibold bg-blue-100 text-blue-800 rounded">[12정과04-04]</span>
+                                        <h3 class="font-bold text-slate-800">테스트 및 디버깅 검증</h3>
+                                    </div>
+                                    <p class="text-sm text-slate-600 mt-1">콘솔 오류 디버깅과 반응형 레이아웃 검증을 통해 프로그램 완성도를 높였는가?</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="p-4 rounded-xl border border-slate-200 bg-slate-50 hover:bg-white hover:border-blue-300 transition shadow-sm">
+                            <div class="flex items-start space-x-3">
+                                <input type="checkbox" id="chk-5" onchange="updateProgress()" class="mt-1 w-5 h-5 text-blue-600 rounded border-slate-300 focus:ring-blue-500">
+                                <div class="flex-1">
+                                    <div class="flex items-center space-x-2">
+                                        <span class="px-2 py-0.5 text-xs font-semibold bg-blue-100 text-blue-800 rounded">[12정과04-05]</span>
+                                        <h3 class="font-bold text-slate-800">기능적/윤리적 평가 및 AI 활용 윤리 준수</h3>
+                                    </div>
+                                    <p class="text-sm text-slate-600 mt-1">생성형 AI 환각 검증, 출처 명시 및 제출 기한을 충실히 준수하였는가?</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- TAB 2: 진로 X SDGs 주제 도출기 -->
+                <section id="tab-topics" class="student-tab-content hidden space-y-6">
+                    <div>
+                        <h2 class="text-xl font-bold text-slate-900 flex items-center space-x-2">
+                            <i class="fa-solid fa-lightbulb text-amber-500"></i>
+                            <span>진로 분야 X SDGs 17 주제 추천 및 자동 적용</span>
+                        </h2>
+                        <p class="text-sm text-slate-500 mt-1">진로와 지속가능발전목표(SDGs)를 필터링하여 실생활 문제 해결 아이디어를 탐색하세요.</p>
+                    </div>
+
+                    <!-- Step 1: Career Filters -->
+                    <div class="space-y-2">
+                        <label class="text-xs font-bold text-slate-700 uppercase tracking-wider block">Step 1. 진로 / 관심 분야 선택</label>
+                        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2">
+                            <button onclick="setCareerFilter('all')" id="career-btn-all" class="career-btn active p-2 text-center border rounded-xl text-xs font-medium bg-blue-600 text-white border-blue-600 transition">전체 진로</button>
+                            <button onclick="setCareerFilter('med')" id="career-btn-med" class="career-btn p-2 text-center border rounded-xl text-xs font-medium bg-white text-slate-700 border-slate-200 hover:border-blue-300 transition">의학 / 보건 / 바이오</button>
+                            <button onclick="setCareerFilter('env')" id="career-btn-env" class="career-btn p-2 text-center border rounded-xl text-xs font-medium bg-white text-slate-700 border-slate-200 hover:border-blue-300 transition">환경 / 생태 / 에너지</button>
+                            <button onclick="setCareerFilter('edu')" id="career-btn-edu" class="career-btn p-2 text-center border rounded-xl text-xs font-medium bg-white text-slate-700 border-slate-200 hover:border-blue-300 transition">교육 / 사회 / 인간</button>
+                            <button onclick="setCareerFilter('biz')" id="career-btn-biz" class="career-btn p-2 text-center border rounded-xl text-xs font-medium bg-white text-slate-700 border-slate-200 hover:border-blue-300 transition">경영 / 경제 / 산업</button>
+                            <button onclick="setCareerFilter('ai')" id="career-btn-ai" class="career-btn p-2 text-center border rounded-xl text-xs font-medium bg-white text-slate-700 border-slate-200 hover:border-blue-300 transition">미디어 / AI / IT</button>
+                        </div>
+                    </div>
+
+                    <!-- Step 2: SDGs 17 Filters -->
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between">
+                            <label class="text-xs font-bold text-slate-700 uppercase tracking-wider">Step 2. SDGs 지속가능발전목표 17 필터링</label>
+                            <button onclick="setSdgFilter('all')" class="text-xs text-blue-600 hover:underline">SDGs 전체 해제</button>
+                        </div>
+                        <div class="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto custom-scrollbar p-1.5 border rounded-xl bg-slate-50">
+                            <button onclick="setSdgFilter('all')" id="sdg-btn-all" class="sdg-btn px-2.5 py-1 text-xs rounded-lg font-medium bg-slate-800 text-white">전체 보기</button>
+                            <button onclick="setSdgFilter(1)" id="sdg-btn-1" class="sdg-btn px-2.5 py-1 text-xs rounded-lg font-medium bg-white border border-slate-200 text-slate-700">1. 빈곤 퇴치</button>
+                            <button onclick="setSdgFilter(2)" id="sdg-btn-2" class="sdg-btn px-2.5 py-1 text-xs rounded-lg font-medium bg-white border border-slate-200 text-slate-700">2. 기아 해소</button>
+                            <button onclick="setSdgFilter(3)" id="sdg-btn-3" class="sdg-btn px-2.5 py-1 text-xs rounded-lg font-medium bg-white border border-slate-200 text-slate-700">3. 건강과 웰빙</button>
+                            <button onclick="setSdgFilter(4)" id="sdg-btn-4" class="sdg-btn px-2.5 py-1 text-xs rounded-lg font-medium bg-white border border-slate-200 text-slate-700">4. 양질의 교육</button>
+                            <button onclick="setSdgFilter(5)" id="sdg-btn-5" class="sdg-btn px-2.5 py-1 text-xs rounded-lg font-medium bg-white border border-slate-200 text-slate-700">5. 성평등</button>
+                            <button onclick="setSdgFilter(6)" id="sdg-btn-6" class="sdg-btn px-2.5 py-1 text-xs rounded-lg font-medium bg-white border border-slate-200 text-slate-700">6. 깨끗한 물과 위생</button>
+                            <button onclick="setSdgFilter(7)" id="sdg-btn-7" class="sdg-btn px-2.5 py-1 text-xs rounded-lg font-medium bg-white border border-slate-200 text-slate-700">7. 친환경 에너지</button>
+                            <button onclick="setSdgFilter(8)" id="sdg-btn-8" class="sdg-btn px-2.5 py-1 text-xs rounded-lg font-medium bg-white border border-slate-200 text-slate-700">8. 좋은 일자리/경제성장</button>
+                            <button onclick="setSdgFilter(9)" id="sdg-btn-9" class="sdg-btn px-2.5 py-1 text-xs rounded-lg font-medium bg-white border border-slate-200 text-slate-700">9. 산업·혁신·인프라</button>
+                            <button onclick="setSdgFilter(10)" id="sdg-btn-10" class="sdg-btn px-2.5 py-1 text-xs rounded-lg font-medium bg-white border border-slate-200 text-slate-700">10. 불평등 해소</button>
+                            <button onclick="setSdgFilter(11)" id="sdg-btn-11" class="sdg-btn px-2.5 py-1 text-xs rounded-lg font-medium bg-white border border-slate-200 text-slate-700">11. 지속가능한 도시</button>
+                            <button onclick="setSdgFilter(12)" id="sdg-btn-12" class="sdg-btn px-2.5 py-1 text-xs rounded-lg font-medium bg-white border border-slate-200 text-slate-700">12. 책임감 있는 소비/생산</button>
+                            <button onclick="setSdgFilter(13)" id="sdg-btn-13" class="sdg-btn px-2.5 py-1 text-xs rounded-lg font-medium bg-white border border-slate-200 text-slate-700">13. 기후변화 대응</button>
+                            <button onclick="setSdgFilter(14)" id="sdg-btn-14" class="sdg-btn px-2.5 py-1 text-xs rounded-lg font-medium bg-white border border-slate-200 text-slate-700">14. 해양생태계 보전</button>
+                            <button onclick="setSdgFilter(15)" id="sdg-btn-15" class="sdg-btn px-2.5 py-1 text-xs rounded-lg font-medium bg-white border border-slate-200 text-slate-700">15. 육상생태계 보전</button>
+                            <button onclick="setSdgFilter(16)" id="sdg-btn-16" class="sdg-btn px-2.5 py-1 text-xs rounded-lg font-medium bg-white border border-slate-200 text-slate-700">16. 평화·정의·제도</button>
+                            <button onclick="setSdgFilter(17)" id="sdg-btn-17" class="sdg-btn px-2.5 py-1 text-xs rounded-lg font-medium bg-white border border-slate-200 text-slate-700">17. 지구촌 협력</button>
+                        </div>
+                    </div>
+
+                    <!-- Generated Topic Cards -->
+                    <div id="topic-cards-container" class="space-y-3 pt-2 max-h-[480px] overflow-y-auto custom-scrollbar">
+                        <!-- Rendered via JS -->
+                    </div>
+                </section>
+
+                <!-- TAB 3: 프로젝트 기획서 작성 & 클라우드 제출 -->
+                <section id="tab-planner" class="student-tab-content hidden space-y-6 flex-1 flex flex-col">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h2 class="text-xl font-bold text-slate-900 flex items-center space-x-2">
+                                <i class="fa-solid fa-file-signature text-blue-600"></i>
+                                <span>수행평가 프로젝트 기획서 작성</span>
+                            </h2>
+                            <p class="text-sm text-slate-500 mt-1">작성 후 [교사 클라우드 제출]을 클릭하면 선생님 대시보드에 실시간 전송됩니다.</p>
+                        </div>
+                        <span id="submission-status-chip" class="text-xs px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 font-medium">미제출</span>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 flex-1">
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">1. 프로젝트명 (웹앱 제목)</label>
+                                <input type="text" id="plan-title" placeholder="주제 선택 시 자동입력되거나 직접 작성하세요." class="w-full text-sm p-2.5 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                            </div>
+                            <div class="grid grid-cols-2 gap-2">
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-700 mb-1">2. 학번 및 이름 *</label>
+                                    <input type="text" id="plan-student" placeholder="예: 30112 김정보" class="w-full text-sm p-2.5 border border-blue-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none bg-blue-50/50">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-700 mb-1">3. 연계 SDGs 목표</label>
+                                    <input type="text" id="plan-sdg" placeholder="예: SDGs 3. 건강과 웰빙" class="w-full text-sm p-2.5 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none bg-slate-50">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">4. 실생활 문제 정의 [12정과04-01]</label>
+                                <textarea id="plan-problem" rows="5" placeholder="발견한 실생활 문제와 왜 이 웹앱 프로젝트가 필요한지 구체적으로 서술하세요." class="w-full text-sm p-2.5 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none resize-none"></textarea>
+                            </div>
+                        </div>
+
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">5. 핵심 기능 & 컴퓨터과학 개념 [12정과04-02]</label>
+                                <textarea id="plan-features" rows="5" placeholder="- 주요 기능 (입력, 처리, 시각화)&#10;- 컴퓨터과학 개념 (알고리즘, 자료구조, 조건문 등)" class="w-full text-sm p-2.5 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none resize-none"></textarea>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">6. 활용 라이브러리 및 AI 윤리 점검 [12정과04-03,05]</label>
+                                <textarea id="plan-libs" rows="3" placeholder="예: Chart.js, Tailwind CSS / AI 환각 방지 검증 및 개인정보보호 준수" class="w-full text-sm p-2.5 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none resize-none"></textarea>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Cloud Submit & Local Downloads Action Bar -->
+                    <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t bg-slate-50 -mx-6 -mb-6 p-4 rounded-b-xl">
+                        <div class="flex items-center space-x-2">
+                            <button onclick="submitToTeacherCloud()" class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold transition shadow flex items-center space-x-1.5">
+                                <i class="fa-solid fa-paper-plane"></i>
+                                <span>교사 클라우드로 제출하기</span>
+                            </button>
+                            <button onclick="savePlannerLocal()" class="px-3 py-2.5 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-lg text-xs font-semibold transition">
+                                임시 저장
+                            </button>
+                        </div>
+
+                        <!-- Export Options -->
+                        <div class="flex items-center space-x-1.5">
+                            <span class="text-xs text-slate-400 mr-1 hidden sm:inline">개인 소장용:</span>
+                            <button onclick="exportWord()" class="px-3 py-2 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 rounded-lg text-xs font-medium transition flex items-center space-x-1">
+                                <i class="fa-solid fa-file-word text-blue-600"></i>
+                                <span>Word</span>
+                            </button>
+                            <button onclick="exportExcelStudent()" class="px-3 py-2 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 rounded-lg text-xs font-medium transition flex items-center space-x-1">
+                                <i class="fa-solid fa-file-excel text-emerald-600"></i>
+                                <span>Excel</span>
+                            </button>
+                            <button onclick="exportProjectPlanText()" class="px-3 py-2 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 rounded-lg text-xs font-medium transition flex items-center space-x-1">
+                                <i class="fa-solid fa-file-lines text-slate-600"></i>
+                                <span>Text</span>
+                            </button>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- TAB 4: 오픈소스 스니펫 -->
+                <section id="tab-libraries" class="student-tab-content hidden space-y-6">
+                    <div>
+                        <h2 class="text-xl font-bold text-slate-900 flex items-center space-x-2">
+                            <i class="fa-solid fa-boxes-stacked text-blue-600"></i>
+                            <span>추천 오픈소스 & 라이브러리 스니펫</span>
+                        </h2>
+                        <p class="text-sm text-slate-500 mt-1">프로젝트 제작 시 바로 복사해서 활용할 수 있는 라이브러리 예시 코드입니다.</p>
+                    </div>
+
+                    <div class="space-y-4">
+                        <div class="border rounded-xl p-4 bg-slate-900 text-slate-100">
+                            <div class="flex justify-between items-center mb-2">
+                                <span class="text-xs font-mono font-bold text-emerald-400">1. Leaflet.js (지지도 시각화 - SDGs 11)</span>
+                                <button onclick="copySnippet('code-leaflet')" class="text-xs bg-slate-700 hover:bg-slate-600 px-2 py-1 rounded text-slate-200">복사</button>
+                            </div>
+                            <pre id="code-leaflet" class="text-xs font-mono text-slate-300 bg-slate-950 p-3 rounded-lg overflow-x-auto">&lt;link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" /&gt;
+&lt;script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"&gt;&lt;/script&gt;
+&lt;div id="map" style="height: 300px;"&gt;&lt;/div&gt;
+&lt;script&gt;
+  const map = L.map('map').setView([37.5665, 126.9780], 13);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+&lt;/script&gt;</pre>
+                        </div>
+
+                        <div class="border rounded-xl p-4 bg-slate-900 text-slate-100">
+                            <div class="flex justify-between items-center mb-2">
+                                <span class="text-xs font-mono font-bold text-sky-400">2. Chart.js (통계 차트 시각화 - SDGs 3, 13)</span>
+                                <button onclick="copySnippet('code-chart')" class="text-xs bg-slate-700 hover:bg-slate-600 px-2 py-1 rounded text-slate-200">복사</button>
+                            </div>
+                            <pre id="code-chart" class="text-xs font-mono text-slate-300 bg-slate-950 p-3 rounded-lg overflow-x-auto">&lt;script src="https://cdn.jsdelivr.net/npm/chart.js"&gt;&lt;/script&gt;
+&lt;canvas id="sdgChart" width="400" height="200"&gt;&lt;/canvas&gt;</pre>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- TAB 5: 디버깅 & AI 윤리 평가 -->
+                <section id="tab-ethics" class="student-tab-content hidden space-y-6">
+                    <div>
+                        <h2 class="text-xl font-bold text-slate-900 flex items-center space-x-2">
+                            <i class="fa-solid fa-shield-halved text-blue-600"></i>
+                            <span>테스트·디버깅 및 AI 활용 윤리 자가검증 [12정과04-04~05]</span>
+                        </h2>
+                        <p class="text-sm text-slate-500 mt-1">제출 전 소프트웨어 안정성과 생성형 AI 사용 윤리를 자가 평가합니다.</p>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="border rounded-xl p-4 bg-slate-50 space-y-3">
+                            <h3 class="font-bold text-sm text-slate-800 flex items-center space-x-1.5">
+                                <i class="fa-solid fa-bug text-rose-500"></i>
+                                <span>디버깅 및 완성도 점검</span>
+                            </h3>
+                            <div class="space-y-2 text-xs">
+                                <label class="flex items-center space-x-2"><input type="checkbox" id="eth-chk-1" class="rounded text-blue-600"> <span>F12 개발자도구 콘솔에 빨간색 Script 오류가 없습니다.</span></label>
+                                <label class="flex items-center space-x-2"><input type="checkbox" id="eth-chk-2" class="rounded text-blue-600"> <span>잘못된 값 입력 시 경고 메시지가 정상 표시됩니다.</span></label>
+                                <label class="flex items-center space-x-2"><input type="checkbox" id="eth-chk-3" class="rounded text-blue-600"> <span>모바일 및 데스크톱에서 레이아웃이 깨지지 않습니다.</span></label>
+                            </div>
+                        </div>
+
+                        <div class="border rounded-xl p-4 bg-slate-50 space-y-3">
+                            <h3 class="font-bold text-sm text-slate-800 flex items-center space-x-1.5">
+                                <i class="fa-solid fa-robot text-indigo-500"></i>
+                                <span>생성형 AI 윤리 수칙</span>
+                            </h3>
+                            <div class="space-y-2 text-xs">
+                                <label class="flex items-center space-x-2"><input type="checkbox" id="eth-chk-4" class="rounded text-blue-600"> <span>AI가 작성해 준 코드의 할루시네이션(오류)을 직접 검증했습니다.</span></label>
+                                <label class="flex items-center space-x-2"><input type="checkbox" id="eth-chk-5" class="rounded text-blue-600"> <span>AI 활용 범위 및 출처를 기획서에 명시했습니다.</span></label>
+                                <label class="flex items-center space-x-2"><input type="checkbox" id="eth-chk-6" class="rounded text-blue-600"> <span>타인의 작품을 무단 도용하지 않았습니다.</span></label>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </main>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- TEACHER DASHBOARD VIEW (Cloud Aggregation) -->
+        <!-- ========================================== -->
+        <div id="view-teacher" class="hidden space-y-6 w-full">
+            
+            <!-- Statistics Banner -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="bg-white rounded-xl p-5 border border-slate-200 shadow-sm flex items-center space-x-4">
+                    <div class="p-3 bg-blue-100 text-blue-600 rounded-xl">
+                        <i class="fa-solid fa-users text-2xl"></i>
+                    </div>
+                    <div>
+                        <p class="text-xs font-semibold text-slate-400 uppercase">총 제출 학생 수</p>
+                        <h3 id="stat-total-count" class="text-2xl font-bold text-slate-800">0명</h3>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-xl p-5 border border-slate-200 shadow-sm flex items-center space-x-4">
+                    <div class="p-3 bg-emerald-100 text-emerald-600 rounded-xl">
+                        <i class="fa-solid fa-chart-pie text-2xl"></i>
+                    </div>
+                    <div>
+                        <p class="text-xs font-semibold text-slate-400 uppercase">가장 많이 선택된 SDGs</p>
+                        <h3 id="stat-top-sdg" class="text-sm font-bold text-slate-800">데이터 집계중</h3>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-xl p-5 border border-slate-200 shadow-sm flex items-center space-x-4">
+                    <div class="p-3 bg-amber-100 text-amber-600 rounded-xl">
+                        <i class="fa-solid fa-check-double text-2xl"></i>
+                    </div>
+                    <div>
+                        <p class="text-xs font-semibold text-slate-400 uppercase">평균 자가진단 달성률</p>
+                        <h3 id="stat-avg-progress" class="text-2xl font-bold text-slate-800">0%</h3>
+                    </div>
+                </div>
+
+                <!-- BATCH EXCEL EXPORT BUTTON FOR TEACHERS -->
+                <div class="bg-gradient-to-br from-emerald-600 to-teal-700 rounded-xl p-5 text-white shadow flex flex-col justify-between">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-emerald-200">교사 전용 1-Click</span>
+                        <i class="fa-solid fa-file-excel text-emerald-200 text-xl"></i>
+                    </div>
+                    <div>
+                        <button onclick="exportAllSubmissionsToExcel()" class="w-full mt-2 py-2 bg-white text-emerald-800 hover:bg-emerald-50 font-bold text-xs rounded-lg transition shadow flex items-center justify-center space-x-2">
+                            <i class="fa-solid fa-download"></i>
+                            <span>전체 제출물 엑셀 취합 다운로드</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Teacher Live Table & Filters -->
+            <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+                <div class="p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                        <h2 class="font-bold text-slate-800 text-lg flex items-center gap-2">
+                            <i class="fa-solid fa-list-ol text-blue-600"></i>
+                            실시간 학생 기획서 취합 목록
+                        </h2>
+                        <p class="text-xs text-slate-500">클라우드 동기화로 학생들이 제출한 기획서가 실시간으로 자동 업데이트됩니다.</p>
+                    </div>
+
+                    <!-- Filter Controls -->
+                    <div class="flex items-center space-x-2">
+                        <input type="text" id="teacher-search" oninput="renderTeacherTable()" placeholder="학번, 이름 또는 검색어..." class="text-xs p-2 border rounded-lg w-48 focus:ring-2 focus:ring-blue-500 outline-none">
+                        <select id="teacher-filter-sdg" onchange="renderTeacherTable()" class="text-xs p-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none bg-white">
+                            <option value="all">전체 SDGs 목표</option>
+                            <option value="1">SDGs 1~5</option>
+                            <option value="6">SDGs 6~10</option>
+                            <option value="11">SDGs 11~17</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Submissions Table -->
+                <div class="overflow-x-auto custom-scrollbar">
+                    <table class="w-full text-left text-xs text-slate-600">
+                        <thead class="bg-slate-50 text-slate-700 uppercase font-semibold border-b border-slate-200">
+                            <tr>
+                                <th class="p-3.5">학번/이름</th>
+                                <th class="p-3.5">프로젝트 웹앱명</th>
+                                <th class="p-3.5">연계 SDGs</th>
+                                <th class="p-3.5">달성도</th>
+                                <th class="p-3.5">제출 일시</th>
+                                <th class="p-3.5 text-center">피드백 여부</th>
+                                <th class="p-3.5 text-center">상세보기 & 피드백</th>
+                            </tr>
+                        </thead>
+                        <tbody id="teacher-table-body" class="divide-y divide-slate-100">
+                            <!-- JS Dynamically rendered from Firebase -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- TEACHER GRADING / DETAIL MODAL -->
+    <div id="teacher-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto custom-scrollbar shadow-2xl border border-slate-200 p-6 space-y-5">
+            <div class="flex items-start justify-between border-b pb-3">
+                <div>
+                    <span id="modal-sdg-badge" class="px-2 py-0.5 text-xs font-semibold rounded bg-blue-100 text-blue-800">SDGs</span>
+                    <h3 id="modal-title" class="text-lg font-bold text-slate-900 mt-1">프로젝트 제목</h3>
+                    <p id="modal-student" class="text-xs text-slate-500">학번/이름</p>
+                </div>
+                <button onclick="closeTeacherModal()" class="text-slate-400 hover:text-slate-600 p-1">
+                    <i class="fa-solid fa-xmark text-xl"></i>
+                </button>
+            </div>
+
+            <div class="space-y-3 text-xs">
+                <div>
+                    <h4 class="font-bold text-slate-700 mb-1">[12정과04-01] 실생활 문제 정의:</h4>
+                    <p id="modal-problem" class="bg-slate-50 p-3 rounded-lg border text-slate-800 leading-relaxed whitespace-pre-line"></p>
+                </div>
+                <div>
+                    <h4 class="font-bold text-slate-700 mb-1">[12정과04-02] 핵심 기능 및 컴퓨터과학 개념:</h4>
+                    <p id="modal-features" class="bg-slate-50 p-3 rounded-lg border text-slate-800 leading-relaxed whitespace-pre-line"></p>
+                </div>
+                <div>
+                    <h4 class="font-bold text-slate-700 mb-1">[12정과04-03,05] 라이브러리 및 AI 윤리:</h4>
+                    <p id="modal-libs" class="bg-slate-50 p-3 rounded-lg border text-slate-800 leading-relaxed whitespace-pre-line"></p>
+                </div>
+            </div>
+
+            <!-- Teacher Feedback Input Area -->
+            <div class="border-t pt-4 space-y-2">
+                <label class="block text-xs font-bold text-slate-800 flex items-center space-x-1">
+                    <i class="fa-solid fa-comment-medical text-blue-600"></i>
+                    <span>학생에게 전달할 교사 피드백 및 평가 의견</span>
+                </label>
+                <textarea id="modal-feedback-input" rows="3" placeholder="학생 화면에 실시간으로 표시될 피드백을 작성해 주세요." class="w-full text-xs p-2.5 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"></textarea>
+                <div class="flex justify-end space-x-2">
+                    <button onclick="saveTeacherFeedback()" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-bold transition shadow">
+                        피드백 클라우드 저장
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- FIREBASE INITIALIZATION MODULE -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, onSnapshot, collection, updateDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Global Firebase Configuration provided by platform
+        const appId = typeof __app_id !== 'undefined' ? __app_id : ' informatics-eval-app';
+        const firebaseConfig = JSON.parse(__firebase_config);
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        window.db = db;
+        window.appId = appId;
+        window.allSubmissions = [];
+        window.currentSelectedId = null;
+
+        // Initialize Firebase Authentication then setup Realtime Firestore Listener
+        async function initAuthAndSync() {
+            try {
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+                
+                window.currentUser = auth.currentUser;
+                console.log("Firebase Auth Authenticated:", auth.currentUser?.uid);
+
+                // Setup Realtime Listener on Public Data Collection Rule 1 Path
+                const submissionsColRef = collection(db, 'artifacts', appId, 'public', 'data', 'submissions');
+                
+                onSnapshot(submissionsColRef, (snapshot) => {
+                    const list = [];
+                    snapshot.forEach((doc) => {
+                        list.push({ id: doc.id, ...doc.data() });
+                    });
+                    window.allSubmissions = list;
+                    
+                    // Refresh UI Components
+                    if (window.renderTeacherTable) window.renderTeacherTable();
+                    if (window.updateTeacherStats) window.updateTeacherStats();
+                    if (window.checkStudentFeedback) window.checkStudentFeedback();
+                }, (error) => {
+                    console.error("Firestore sync error:", error);
+                });
+
+            } catch (err) {
+                console.error("Firebase init failure:", err);
+            }
+        }
+
+        initAuthAndSync();
+    </script>
+
+    <!-- UI & BUSINESS LOGIC SCRIPT -->
+    <script>
+        // Projects Data Matrix (Career x SDGs)
+        const projectsData = [
+            {
+                id: 1, career: 'med', sdg: 3, sdgTitle: 'SDGs 3. 건강과 웰빙',
+                title: '맞춤형 복약 타이머 및 알림 웹앱',
+                problem: '고령층 및 다복용 환자의 중복 복용 및 시간 복약 누락 문제.',
+                csConcept: '자료구조(큐/배열), 타이머 이벤트 루프', libs: 'LocalStorage, Web Notification API'
+            },
+            {
+                id: 2, career: 'med', sdg: 2, sdgTitle: 'SDGs 2. 기아 해소 / 영양',
+                title: '급식 영양소 균형 분석 및 칼로리 트래커',
+                problem: '청소년기 불균형한 식습관으로 인한 영양 불균형.',
+                csConcept: '선형 탐색, 조건문 조건 계산', libs: 'Chart.js, Tailwind CSS'
+            },
+            {
+                id: 3, career: 'env', sdg: 13, sdgTitle: 'SDGs 13. 기후변화 대응',
+                title: '탄소 발자국 계산기 및 실천 목표 시각화',
+                problem: '일상 속 에너지 소비로 인한 탄소 배출 자각 부족.',
+                csConcept: '수학적 연산 모델링, 데이터 시각화', libs: 'Chart.js, LocalStorage'
+            },
+            {
+                id: 4, career: 'env', sdg: 11, sdgTitle: 'SDGs 11. 지속가능한 도시',
+                title: '우리 동네 재활용 수거함 위치 지도',
+                problem: '올바른 쓰레기 분리배출 정보 미비 및 수거함 위치 접근성 문제.',
+                csConcept: '공간 데이터 객체 관리, 지도 API', libs: 'Leaflet.js, OpenStreetMap'
+            },
+            {
+                id: 5, career: 'edu', sdg: 4, sdgTitle: 'SDGs 4. 양질의 교육',
+                title: '학습 격차 해소를 위한 AI 오답 노트 플래너',
+                problem: '자기주도 학습 시 오답 노트 정리 및 퀴즈 관리의 어려움.',
+                csConcept: '문자열 파싱, 객체 필터링', libs: 'Gemini API, LocalStorage'
+            },
+            {
+                id: 6, career: 'biz', sdg: 12, sdgTitle: 'SDGs 12. 책임감 있는 소비',
+                title: '유통기한 임박 식품 관리 가계부',
+                problem: '식자재 폐기로 인한 음식물 쓰레기 증대.',
+                csConcept: '날짜 계산 알고리즘, 정렬', libs: 'Chart.js, LocalStorage'
+            }
+        ];
+
+        let currentRole = 'student';
+        let currentCareer = 'all';
+        let currentSdg = 'all';
+
+        // Role Switcher
+        function setRole(role) {
+            currentRole = role;
+            const btnStudent = document.getElementById('btn-mode-student');
+            const btnTeacher = document.getElementById('btn-mode-teacher');
+            const viewStudent = document.getElementById('view-student');
+            const viewTeacher = document.getElementById('view-teacher');
+
+            if (role === 'student') {
+                btnStudent.className = "px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center space-x-1.5 transition bg-blue-600 text-white shadow";
+                btnTeacher.className = "px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center space-x-1.5 transition text-slate-300 hover:text-white";
+                viewStudent.classList.remove('hidden');
+                viewTeacher.classList.add('hidden');
+            } else {
+                btnTeacher.className = "px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center space-x-1.5 transition bg-blue-600 text-white shadow";
+                btnStudent.className = "px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center space-x-1.5 transition text-slate-300 hover:text-white";
+                viewTeacher.classList.remove('hidden');
+                viewStudent.classList.add('hidden');
+                renderTeacherTable();
+                updateTeacherStats();
+            }
+        }
+
+        // Student Tab Navigation
+        function switchStudentTab(tabId) {
+            document.querySelectorAll('.student-tab-content').forEach(el => el.classList.add('hidden'));
+            document.getElementById(tabId).classList.remove('hidden');
+
+            document.querySelectorAll('.student-tab-btn').forEach(btn => {
+                btn.classList.remove('text-blue-600', 'bg-blue-50');
+                btn.classList.add('text-slate-600');
+            });
+
+            const activeBtn = document.getElementById('btn-' + tabId);
+            if (activeBtn) {
+                activeBtn.classList.add('text-blue-600', 'bg-blue-50');
+                activeBtn.classList.remove('text-slate-600');
+            }
+        }
+
+        // Checklist Progress
+        function updateProgress() {
+            const chks = [1,2,3,4,5].map(i => document.getElementById(`chk-${i}`).checked);
+            const count = chks.filter(Boolean).length;
+            const pct = count * 20;
+            document.getElementById('overall-progress-text').innerText = `${pct}%`;
+            document.getElementById('overall-progress-bar').style.width = `${pct}%`;
+            return pct;
+        }
+
+        // Career / SDGs Filters
+        function setCareerFilter(c) {
+            currentCareer = c;
+            document.querySelectorAll('.career-btn').forEach(b => {
+                b.classList.remove('bg-blue-600', 'text-white', 'border-blue-600');
+                b.classList.add('bg-white', 'text-slate-700');
+            });
+            const active = document.getElementById(`career-btn-${c}`);
+            if (active) active.classList.add('bg-blue-600', 'text-white', 'border-blue-600');
+            renderTopicCards();
+        }
+
+        function setSdgFilter(s) {
+            currentSdg = s;
+            document.querySelectorAll('.sdg-btn').forEach(b => {
+                b.classList.remove('bg-slate-800', 'text-white');
+                b.classList.add('bg-white', 'text-slate-700');
+            });
+            const active = document.getElementById(`sdg-btn-${s}`);
+            if (active) active.classList.add('bg-slate-800', 'text-white');
+            renderTopicCards();
+        }
+
+        function renderTopicCards() {
+            const container = document.getElementById('topic-cards-container');
+            const filtered = projectsData.filter(p => {
+                const matchC = currentCareer === 'all' || p.career === currentCareer;
+                const matchS = currentSdg === 'all' || p.sdg === Number(currentSdg);
+                return matchC && matchS;
+            });
+
+            if (!filtered.length) {
+                container.innerHTML = `<div class="text-center py-8 text-slate-400 text-xs border rounded-xl">해당하는 주제 추천 아이디어가 없습니다.</div>`;
+                return;
+            }
+
+            container.innerHTML = filtered.map(p => `
+                <div class="p-4 border rounded-xl bg-slate-50 hover:bg-white hover:border-blue-300 transition shadow-sm space-y-2">
+                    <div class="flex items-start justify-between">
+                        <div class="flex items-center space-x-2">
+                            <span class="px-2 py-0.5 text-xs font-semibold rounded bg-blue-100 text-blue-800">${p.sdgTitle}</span>
+                            <h3 class="font-bold text-slate-800 text-sm">${p.title}</h3>
+                        </div>
+                        <button onclick="applyToPlanner(${p.id})" class="text-xs bg-blue-600 hover:bg-blue-500 text-white font-medium px-3 py-1 rounded-lg transition">
+                            기획서에 자동 입력
+                        </button>
+                    </div>
+                    <p class="text-xs text-slate-600"><strong>실생활 문제:</strong> ${p.problem}</p>
+                    <div class="grid grid-cols-2 gap-2 text-[11px] pt-1">
+                        <div class="bg-slate-100 p-2 rounded"><strong>컴퓨터과학:</strong> ${p.csConcept}</div>
+                        <div class="bg-blue-50 p-2 rounded text-blue-800"><strong>라이브러리:</strong> ${p.libs}</div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function applyToPlanner(id) {
+            const p = projectsData.find(x => x.id === id);
+            if (!p) return;
+            document.getElementById('plan-title').value = p.title;
+            document.getElementById('plan-sdg').value = p.sdgTitle;
+            document.getElementById('plan-problem').value = p.problem;
+            document.getElementById('plan-features').value = `- 핵심 구현 기능: ${p.title} 구현\n- 적용 컴퓨터과학 개념: ${p.csConcept}`;
+            document.getElementById('plan-libs').value = `활용 라이브러리: ${p.libs}\n윤리점검: 개인정보 보호 및 생성형 AI 환각 검증 실시`;
+            switchStudentTab('tab-planner');
+        }
+
+        // Submit to Teacher Firebase Cloud
+        async function submitToTeacherCloud() {
+            const studentId = document.getElementById('plan-student').value.trim();
+            if (!studentId) {
+                alert('교사 클라우드 제출을 위해 [학번 및 이름]을 반드시 입력해 주세요! (예: 30112 김정보)');
+                document.getElementById('plan-student').focus();
+                return;
+            }
+
+            const title = document.getElementById('plan-title').value;
+            const sdg = document.getElementById('plan-sdg').value;
+            const problem = document.getElementById('plan-problem').value;
+            const features = document.getElementById('plan-features').value;
+            const libs = document.getElementById('plan-libs').value;
+            const progress = updateProgress();
+
+            const docId = studentId.replace(/\s+/g, '_'); // sanitize ID key
+
+            const payload = {
+                studentId: studentId,
+                title: title || "제목 미정",
+                sdg: sdg || "미지정",
+                problem: problem || "미작성",
+                features: features || "미작성",
+                libs: libs || "미작성",
+                progress: progress,
+                submittedAt: new Date().toLocaleString('ko-KR'),
+                feedback: ""
+            };
+
+            try {
+                // Save to Firestore Rule 1 Path: /artifacts/{appId}/public/data/submissions/{studentId}
+                const docRef = window.doc(window.db, 'artifacts', window.appId, 'public', 'data', 'submissions', docId);
+                await window.setDoc(docRef, payload, { merge: true });
+
+                document.getElementById('submission-status-chip').className = "text-xs px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-bold";
+                document.getElementById('submission-status-chip').innerText = "제출 완료됨 (클라우드 연동)";
+                
+                alert(`[${studentId}] 선생님 클라우드로 기획서 제출이 완료되었습니다!`);
+            } catch (err) {
+                console.error("Cloud submission error:", err);
+                alert("제출 중 오류가 발생했습니다: " + err.message);
+            }
+        }
+
+        function savePlannerLocal() {
+            const data = {
+                title: document.getElementById('plan-title').value,
+                student: document.getElementById('plan-student').value,
+                sdg: document.getElementById('plan-sdg').value,
+                problem: document.getElementById('plan-problem').value,
+                features: document.getElementById('plan-features').value,
+                libs: document.getElementById('plan-libs').value
+            };
+            localStorage.setItem('local_student_plan', JSON.stringify(data));
+            alert('로컬 임시저장 되었습니다.');
+        }
+
+        function checkStudentFeedback() {
+            const studentId = document.getElementById('plan-student')?.value.trim();
+            if (!studentId || !window.allSubmissions) return;
+            const docId = studentId.replace(/\s+/g, '_');
+            const found = window.allSubmissions.find(s => s.id === docId);
+
+            const box = document.getElementById('student-feedback-box');
+            const text = document.getElementById('student-feedback-text');
+
+            if (found && found.feedback) {
+                box.classList.remove('hidden');
+                text.innerText = found.feedback;
+            }
+        }
+
+        // Render Teacher Live Submissions Table
+        function renderTeacherTable() {
+            const tbody = document.getElementById('teacher-table-body');
+            if (!tbody) return;
+
+            const search = document.getElementById('teacher-search').value.toLowerCase();
+            const filterSdg = document.getElementById('teacher-filter-sdg').value;
+
+            const list = window.allSubmissions || [];
+
+            const filtered = list.filter(item => {
+                const matchSearch = (item.studentId || '').toLowerCase().includes(search) || (item.title || '').toLowerCase().includes(search);
+                let matchSdg = true;
+                if (filterSdg === '1') matchSdg = (item.sdg || '').includes('1') || (item.sdg || '').includes('2') || (item.sdg || '').includes('3') || (item.sdg || '').includes('4') || (item.sdg || '').includes('5');
+                return matchSearch && matchSdg;
+            });
+
+            if (!filtered.length) {
+                tbody.innerHTML = `<tr><td colspan="7" class="text-center py-8 text-slate-400">제출된 학생 기획서가 없습니다.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(s => `
+                <tr class="hover:bg-slate-50 transition">
+                    <td class="p-3.5 font-bold text-slate-800">${s.studentId || '미입력'}</td>
+                    <td class="p-3.5 font-medium text-blue-700">${s.title || '제목 없음'}</td>
+                    <td class="p-3.5"><span class="bg-blue-50 text-blue-800 px-2 py-0.5 rounded border border-blue-200">${s.sdg || '미지정'}</span></td>
+                    <td class="p-3.5 font-bold text-emerald-600">${s.progress || 0}%</td>
+                    <td class="p-3.5 text-slate-400">${s.submittedAt || '-'}</td>
+                    <td class="p-3.5 text-center">${s.feedback ? '<span class="text-emerald-600 font-bold"><i class="fa-solid fa-check"></i> 완료</span>' : '<span class="text-slate-400">미작성</span>'}</td>
+                    <td class="p-3.5 text-center">
+                        <button onclick="openTeacherModal('${s.id}')" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-white text-xs rounded transition">
+                            검토 및 피드백
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function updateTeacherStats() {
+            const list = window.allSubmissions || [];
+            document.getElementById('stat-total-count').innerText = `${list.length}명`;
+
+            if (list.length > 0) {
+                const avg = Math.round(list.reduce((acc, curr) => acc + (curr.progress || 0), 0) / list.length);
+                document.getElementById('stat-avg-progress').innerText = `${avg}%`;
+
+                // Calculate most popular SDG
+                const sdgCounts = {};
+                list.forEach(s => {
+                    const sdg = s.sdg || '기타';
+                    sdgCounts[sdg] = (sdgCounts[sdg] || 0) + 1;
+                });
+                const topSdg = Object.keys(sdgCounts).reduce((a, b) => sdgCounts[a] > sdgCounts[b] ? a : b);
+                document.getElementById('stat-top-sdg').innerText = topSdg;
+            }
+        }
+
+        function openTeacherModal(id) {
+            window.currentSelectedId = id;
+            const item = window.allSubmissions.find(s => s.id === id);
+            if (!item) return;
+
+            document.getElementById('modal-sdg-badge').innerText = item.sdg || 'SDGs';
+            document.getElementById('modal-title').innerText = item.title || '제목 없음';
+            document.getElementById('modal-student').innerText = `제출 학생: ${item.studentId} | 제출 일시: ${item.submittedAt}`;
+            document.getElementById('modal-problem').innerText = item.problem || '내용 없음';
+            document.getElementById('modal-features').innerText = item.features || '내용 없음';
+            document.getElementById('modal-libs').innerText = item.libs || '내용 없음';
+            document.getElementById('modal-feedback-input').value = item.feedback || '';
+
+            document.getElementById('teacher-modal').classList.remove('hidden');
+        }
+
+        function closeTeacherModal() {
+            document.getElementById('teacher-modal').classList.add('hidden');
+        }
+
+        async function saveTeacherFeedback() {
+            if (!window.currentSelectedId) return;
+            const fb = document.getElementById('modal-feedback-input').value;
+
+            try {
+                const docRef = window.doc(window.db, 'artifacts', window.appId, 'public', 'data', 'submissions', window.currentSelectedId);
+                await window.updateDoc(docRef, { feedback: fb });
+                alert('학생 피드백이 클라우드에 성공적으로 저장되었습니다!');
+                closeTeacherModal();
+            } catch (err) {
+                console.error("Feedback save error:", err);
+                alert("피드백 저장 중 오류 발생: " + err.message);
+            }
+        }
+
+        // BATCH EXCEL EXPORT FOR TEACHER (CSV WITH UTF-8 BOM)
+        function exportAllSubmissionsToExcel() {
+            const list = window.allSubmissions || [];
+            if (list.length === 0) {
+                alert('취합된 학생 제출물이 없습니다.');
+                return;
+            }
+
+            const escapeCsv = (str) => '"' + String(str || '').replace(/"/g, '""') + '"';
+
+            const headers = ["학번_이름", "웹앱_프로젝트명", "연계_SDGs", "달성율(%)", "실생활_문제정의", "컴퓨터과학_및_기능설계", "라이브러리_및_AI윤리", "제출일시", "교사피드백"];
+            
+            const rows = list.map(s => [
+                escapeCsv(s.studentId),
+                escapeCsv(s.title),
+                escapeCsv(s.sdg),
+                s.progress || 0,
+                escapeCsv(s.problem),
+                escapeCsv(s.features),
+                escapeCsv(s.libs),
+                escapeCsv(s.submittedAt),
+                escapeCsv(s.feedback)
+            ]);
+
+            const csvContent = [headers.join(","), ...rows.map(r => r.join(","))].join("\r\n");
+
+            // Add UTF-8 BOM (\ufeff) to guarantee Korean character display in Excel
+            const blob = new Blob(['\ufeff' + csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = `정보수행평가_전체학생취합_${new Date().toISOString().slice(0,10)}.csv`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        // Individual Student Export Utilities
+        function exportWord() {
+            const title = document.getElementById('plan-title').value || "프로젝트";
+            const student = document.getElementById('plan-student').value || "미입력";
+            const sdg = document.getElementById('plan-sdg').value || "SDGs";
+            const problem = document.getElementById('plan-problem').value;
+            const features = document.getElementById('plan-features').value;
+            const libs = document.getElementById('plan-libs').value;
+
+            const html = `
+                <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
+                <head><meta charset='utf-8'><title>${title}</title></head>
+                <body style="font-family:'Malgun Gothic',sans-serif; padding:20px;">
+                    <h1 style="color:#1e3a8a; text-align:center;">정보과 수행평가 기획서</h1>
+                    <p><b>학번/이름:</b> ${student} | <b>연계 SDGs:</b> ${sdg}</p>
+                    <h3>1. 실생활 문제 정의</h3><p>${problem.replace(/\n/g, '<br>')}</p>
+                    <h3>2. 핵심 기능 및 CS 설계</h3><p>${features.replace(/\n/g, '<br>')}</p>
+                    <h3>3. 라이브러리 및 AI 윤리</h3><p>${libs.replace(/\n/g, '<br>')}</p>
+                </body>
+                </html>
+            `;
+            const blob = new Blob(['\ufeff' + html], { type: 'application/msword;charset=utf-8' });
+            downloadBlob(blob, `정보수행평가_${student}_기획서.doc`);
+        }
+
+        function exportExcelStudent() {
+            const student = document.getElementById('plan-student').value || "학생";
+            const title = document.getElementById('plan-title').value;
+            const sdg = document.getElementById('plan-sdg').value;
+            const problem = document.getElementById('plan-problem').value;
+
+            const rows = [
+                ["구분", "내용"],
+                ["학번/이름", student],
+                ["프로젝트명", title],
+                ["SDGs 목표", sdg],
+                ["문제정의", problem]
+            ];
+            const csv = rows.map(r => r.map(x => '"' + String(x).replace(/"/g, '""') + '"').join(",")).join("\r\n");
+            const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
+            downloadBlob(blob, `정보수행평가_${student}_기획서.csv`);
+        }
+
+        function exportProjectPlanText() {
+            const student = document.getElementById('plan-student').value || "학생";
+            const text = `정보과 수행평가 기획서\n학번: ${student}\n제목: ${document.getElementById('plan-title').value}\nSDGs: ${document.getElementById('plan-sdg').value}\n\n[문제정의]\n${document.getElementById('plan-problem').value}`;
+            const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+            downloadBlob(blob, `정보수행평가_${student}.txt`);
+        }
+
+        function downloadBlob(blob, filename) {
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+        }
+
+        function copySnippet(id) {
+            const code = document.getElementById(id).innerText;
+            const t = document.createElement('textarea');
+            t.value = code;
+            document.body.appendChild(t);
+            t.select();
+            document.execCommand('copy');
+            document.body.removeChild(t);
+            alert('코드가 클립보드에 복사되었습니다.');
+        }
+
+        window.onload = function() {
+            renderTopicCards();
+            const saved = localStorage.getItem('local_student_plan');
+            if (saved) {
+                const d = JSON.parse(saved);
+                if (d.title) document.getElementById('plan-title').value = d.title;
+                if (d.student) document.getElementById('plan-student').value = d.student;
+                if (d.sdg) document.getElementById('plan-sdg').value = d.sdg;
+                if (d.problem) document.getElementById('plan-problem').value = d.problem;
+                if (d.features) document.getElementById('plan-features').value = d.features;
+                if (d.libs) document.getElementById('plan-libs').value = d.libs;
+            }
+        };
+    </script>
+</body>
+</html>
